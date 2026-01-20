@@ -1,0 +1,209 @@
+﻿@using CarSharePlusShared.Models
+@model CarSharePlusShared.ViewModels.ReservaViewModel
+@{
+    ViewData["Title"] = "Editar Reserva";
+}
+
+<h2>Editar Reserva</h2>
+
+<form asp-action="Edit" method="post">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="Id" />
+
+    <div class="form-group">
+        <label asp-for="UsuarioId"></label>
+        <select asp-for="UsuarioId" asp-items="ViewBag.Usuarios" class="form-control" id="usuarioDropdown"></select>
+        <span asp-validation-for="UsuarioId" class="text-danger"></span>
+    </div>
+
+    <div class="form-group">
+        <label asp-for="VehiculoId"></label>
+        <select asp-for="VehiculoId" class="form-control" id="vehiculoDropdown">
+            <option value="">Seleccione un vehículo</option>
+        </select>
+        <span asp-validation-for="VehiculoId" class="text-danger"></span>
+    </div>
+
+    <div id="vehiculoDetalles" class="alert alert-info mt-3" style="display:none;"></div>
+
+    <div class="form-group">
+        <label asp-for="FechaInicio"></label>
+        <input asp-for="FechaInicio" class="form-control" type="datetime-local"
+               id="fechaInicio"
+               min="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")" />
+        <span asp-validation-for="FechaInicio" class="text-danger"></span>
+    </div>
+
+    <div class="form-group">
+        <label asp-for="FechaFin"></label>
+        <input asp-for="FechaFin" class="form-control" type="datetime-local" id="fechaFin" />
+        <span asp-validation-for="FechaFin" class="text-danger"></span>
+    </div>
+
+    <div class="form-group">
+        <label asp-for="UbicacionInicio"></label>
+        <input asp-for="UbicacionInicio" class="form-control" />
+        <span asp-validation-for="UbicacionInicio" class="text-danger"></span>
+    </div>
+
+    <div class="form-group">
+        <label asp-for="UbicacionFin"></label>
+        <input asp-for="UbicacionFin" class="form-control" />
+        <span asp-validation-for="UbicacionFin" class="text-danger"></span>
+    </div>
+
+    <div class="form-group">
+        <label asp-for="Estado"></label>
+        <select asp-for="Estado" asp-items="Html.GetEnumSelectList<EstadoReserva>()" class="form-control"></select>
+        <span asp-validation-for="Estado" class="text-danger"></span>
+    </div>
+
+    <div class="form-group">
+        <label asp-for="MontoPago"></label>
+        <input asp-for="MontoPago" class="form-control" readonly id="montoPago" />
+        <input type="hidden" asp-for="MontoPago" id="montoPagoHidden" />
+    </div>
+
+    <div class="alert alert-warning mt-3" id="multaAviso" style="display:none;">
+        ⚠️ Si cambias fechas o vehículo, se aplicará una multa adicional al monto.
+    </div>
+
+    <button type="submit" class="btn btn-success">Guardar Cambios</button>
+    <a asp-action="Index" class="btn btn-secondary">Cancelar</a>
+</form>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+
+    <script>
+        $(document).ready(function () {
+            // Iniciales desde el model para carga correcta al volver por error o editar
+            var usuarioInicial = '@(Model?.UsuarioId ?? 0)';
+            var vehiculoSeleccionado = '@(Model?.VehiculoId ?? 0)';
+            var tarifaHora = 0;
+
+            // Mostrar monto que venga del servidor (si existe)
+            var montoInicial = '@(Model?.MontoPago?.ToString("F2") ?? "")';
+            if (montoInicial) {
+                $('#montoPago').val(montoInicial);
+                $('#montoPagoHidden').val(montoInicial.replace(',', '.'));
+            }
+
+            // Cargar vehículos si ya hay usuario seleccionado
+            if (usuarioInicial && usuarioInicial !== "0") {
+                cargarVehiculos(usuarioInicial, vehiculoSeleccionado);
+            }
+
+            $('#usuarioDropdown').change(function () {
+                var usuarioId = $(this).val();
+                cargarVehiculos(usuarioId, null);
+                mostrarAvisoMulta();
+                calcularMonto();
+            });
+
+            $('#vehiculoDropdown').change(function () {
+                var vehiculo = $(this).find(':selected').data('detalles');
+                if (vehiculo) {
+                    tarifaHora = Number(vehiculo.tarifa) || 0;
+                    mostrarDetalles(vehiculo);
+                } else {
+                    tarifaHora = 0;
+                    $('#vehiculoDetalles').hide().empty();
+                }
+                mostrarAvisoMulta();
+                calcularMonto();
+            });
+
+            $('#fechaInicio, #fechaFin').change(function () {
+                mostrarAvisoMulta();
+                calcularMonto();
+            });
+
+            function cargarVehiculos(usuarioId, vehiculoSeleccionado) {
+                $('#vehiculoDropdown').empty().append('<option value="">Cargando...</option>');
+                $('#vehiculoDetalles').hide().empty();
+                tarifaHora = 0;
+
+                if (usuarioId) {
+                    $.getJSON('/Reservas/GetVehiculosPorUsuario', { usuarioId: usuarioId }, function (data) {
+                        $('#vehiculoDropdown').empty().append('<option value="">Seleccione un vehículo</option>');
+                        $.each(data, function (i, vehiculo) {
+                            console.log('vehiculo recibido', vehiculo); // depuración temporal
+                            var option = $('<option>', {
+                                value: vehiculo.id,
+                                text: vehiculo.placa
+                            }).data('detalles', vehiculo);
+
+                            if (vehiculoSeleccionado && vehiculo.id == vehiculoSeleccionado) {
+                                option.prop('selected', true);
+                                mostrarDetalles(vehiculo);
+                                tarifaHora = Number(vehiculo.tarifa) || 0;
+                            }
+                            $('#vehiculoDropdown').append(option);
+                        });
+
+                        // Forzar cálculo si ya había selección
+                        calcularMonto();
+                    }).fail(function () {
+                        $('#vehiculoDropdown').empty().append('<option value="">Seleccione un vehículo</option>');
+                    });
+                } else {
+                    $('#vehiculoDropdown').empty().append('<option value="">Seleccione un vehículo</option>');
+                }
+            }
+
+            function mostrarDetalles(vehiculo) {
+                if (!vehiculo) return;
+                $('#vehiculoDetalles').html(
+                    `<strong>Marca:</strong> ${vehiculo.marca}<br/>
+                     <strong>Modelo:</strong> ${vehiculo.modelo}<br/>
+                     <strong>Autonomía:</strong> ${vehiculo.autonomia} km<br/>
+                     <strong>Consumo:</strong> ${vehiculo.consumo} L/km<br/>
+                     <strong>Tarifa por hora:</strong> $${vehiculo.tarifa}`
+                ).show();
+            }
+
+            function mostrarAvisoMulta() {
+                $('#multaAviso').show();
+            }
+
+            // Cálculo robusto y actualización del hidden (usar punto decimal)
+            function calcularMonto() {
+                var inicioVal = $('#fechaInicio').val();
+                var finVal = $('#fechaFin').val();
+
+                if (!inicioVal || !finVal || tarifaHora <= 0) {
+                    $('#montoPago').val('');
+                    $('#montoPagoHidden').val('');
+                    return;
+                }
+
+                var inicio = new Date(inicioVal);
+                var fin = new Date(finVal);
+                if (isNaN(inicio) || isNaN(fin) || fin <= inicio) {
+                    $('#montoPago').val('');
+                    $('#montoPagoHidden').val('');
+                    return;
+                }
+
+                var horas = (fin - inicio) / 36e5;
+                var monto = horas * tarifaHora;
+                var montoStr = monto.toFixed(2);
+                $('#montoPago').val(montoStr);
+                $('#montoPagoHidden').val(montoStr.replace(',', '.'));
+            }
+
+            // Forzar cálculo inicial al cargar la página (por si hay valores precargados)
+            calcularMonto();
+
+            // Asegurar que el hidden siempre tenga valor justo antes del submit (depuración temporal)
+            $('form').on('submit', function () {
+                calcularMonto();
+                console.log('Monto visible:', $('#montoPago').val());
+                console.log('Monto hidden (envío):', $('#montoPagoHidden').val());
+            });
+        });
+    </script>
+}

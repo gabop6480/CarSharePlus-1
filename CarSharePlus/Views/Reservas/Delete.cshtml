@@ -1,0 +1,67 @@
+﻿@model CarSharePlusShared.Models.Reserva
+
+@{
+    ViewData["Title"] = "Eliminar Reserva";
+    var horas = (Model.FechaFin - Model.FechaInicio).TotalHours;
+    var montoBase = Model.Vehiculo != null ? (decimal)horas * Model.Vehiculo.TarifaPorHora : 0;
+}
+
+<h2>Eliminar Reserva</h2>
+
+<h4>¿Seguro que deseas eliminar esta reserva?</h4>
+<div class="card mb-3">
+    <div class="card-body">
+        <p><strong>Usuario:</strong> @(Model.Usuario != null ? Model.Usuario.Nombre : $"Usuario #{Model.UsuarioId}")</p>
+
+        <p>
+            <strong>Vehículo:</strong>
+            @if (Model.Vehiculo != null)
+            {
+                <div>
+                    <strong>Placa:</strong> @Model.Vehiculo.Placa <br />
+                    <strong>Marca:</strong> @Model.Vehiculo.Marca <br />
+                    <strong>Modelo:</strong> @Model.Vehiculo.Modelo <br />
+                    <strong>Autonomía:</strong> @Model.Vehiculo.AutonomiaKm km <br />
+                    <strong>Consumo:</strong> @Model.Vehiculo.ConsumoPorKm L/km <br />
+                    <strong>Tarifa por hora:</strong> @Model.Vehiculo.TarifaPorHora.ToString("C")
+                </div>
+            }
+            else
+            {
+                @($"Vehículo #{Model.VehiculoId}")
+            }
+        </p>
+
+        <p><strong>Fechas:</strong> @Model.FechaInicio.ToString("dd/MM/yyyy HH:mm") - @Model.FechaFin.ToString("dd/MM/yyyy HH:mm")</p>
+        <p><strong>Ubicación Inicio:</strong> @Model.UbicacionInicio</p>
+        <p><strong>Ubicación Fin:</strong> @Model.UbicacionFin</p>
+        <p>
+            <strong>Estado:</strong>
+            @switch (Model.Estado)
+            {
+                case CarSharePlusShared.Models.EstadoReserva.Pendiente:
+                    <span class="badge bg-warning">Pendiente</span>
+                    break;
+                case CarSharePlusShared.Models.EstadoReserva.Activa:
+                    <span class="badge bg-success">Activa</span>
+                    break;
+                case CarSharePlusShared.Models.EstadoReserva.Finalizada:
+                    <span class="badge bg-secondary">Finalizada</span>
+                    break;
+                case CarSharePlusShared.Models.EstadoReserva.Cancelada:
+                    <span class="badge bg-danger">Cancelada</span>
+                    break;
+            }
+        </p>
+
+        <!-- 🔥 Mostrar monto base y monto final -->
+        <p><strong>Monto Base:</strong> @montoBase.ToString("C") (por @horas.ToString("0.##") horas)</p>
+        <p><strong>Monto Final:</strong> @Model.MontoPago.ToString("C")</p>
+    </div>
+</div>
+
+<form asp-action="Delete">
+    <input type="hidden" asp-for="Id" />
+    <button type="submit" class="btn btn-danger">Eliminar</button>
+    <a asp-action="Index" class="btn btn-secondary">Cancelar</a>
+</form>

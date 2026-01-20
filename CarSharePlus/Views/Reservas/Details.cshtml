@@ -1,0 +1,130 @@
+﻿@model CarSharePlusShared.Models.Reserva
+
+@{
+    ViewData["Title"] = "Detalles de la Reserva";
+    var horas = (Model.FechaFin - Model.FechaInicio).TotalHours;
+    var montoBase = Model.Vehiculo != null ? (decimal)horas * Model.Vehiculo.TarifaPorHora : 0;
+}
+
+<h2>@ViewData["Title"]</h2>
+<hr />
+
+<div class="card mb-4">
+    <div class="card-header bg-dark text-white">
+        Información de la Reserva
+    </div>
+    <div class="card-body">
+        <dl class="row">
+            <dt class="col-sm-3">Usuario</dt>
+            <dd class="col-sm-9">
+                @(Model.Usuario != null ? Model.Usuario.Nombre : $"Usuario #{Model.UsuarioId}")
+            </dd>
+
+            <dt class="col-sm-3">Vehículo</dt>
+            <dd class="col-sm-9">
+                @if (Model.Vehiculo != null)
+                {
+                    <div>
+                        <strong>Placa:</strong> @Model.Vehiculo.Placa <br />
+                        <strong>Marca:</strong> @Model.Vehiculo.Marca <br />
+                        <strong>Modelo:</strong> @Model.Vehiculo.Modelo <br />
+                        <strong>Autonomía:</strong> @Model.Vehiculo.AutonomiaKm km <br />
+                        <strong>Consumo:</strong> @Model.Vehiculo.ConsumoPorKm L/km <br />
+                        <strong>Tarifa por hora:</strong> @Model.Vehiculo.TarifaPorHora.ToString("C")
+                    </div>
+                }
+                else
+                {
+                    @($"Vehículo #{Model.VehiculoId}")
+                }
+            </dd>
+
+            <dt class="col-sm-3">Fechas</dt>
+            <dd class="col-sm-9">
+                @Model.FechaInicio.ToString("dd/MM/yyyy HH:mm") - @Model.FechaFin.ToString("dd/MM/yyyy HH:mm")
+            </dd>
+
+            <dt class="col-sm-3">Ubicación Inicio</dt>
+            <dd class="col-sm-9">@Model.UbicacionInicio</dd>
+
+            <dt class="col-sm-3">Ubicación Fin</dt>
+            <dd class="col-sm-9">@Model.UbicacionFin</dd>
+
+            <dt class="col-sm-3">Estado</dt>
+            <dd class="col-sm-9">
+                @switch (Model.Estado)
+                {
+                    case CarSharePlusShared.Models.EstadoReserva.Pendiente:
+                        <span class="badge bg-warning">Pendiente</span>
+                        break;
+                    case CarSharePlusShared.Models.EstadoReserva.Activa:
+                        <span class="badge bg-success">Activa</span>
+                        break;
+                    case CarSharePlusShared.Models.EstadoReserva.Finalizada:
+                        <span class="badge bg-secondary">Finalizada</span>
+                        break;
+                    case CarSharePlusShared.Models.EstadoReserva.Cancelada:
+                        <span class="badge bg-danger">Cancelada</span>
+                        break;
+                }
+            </dd>
+
+            <!-- 🔥 Mostrar monto base y monto final -->
+            <dt class="col-sm-3">Monto Base</dt>
+            <dd class="col-sm-9">@montoBase.ToString("C") (por @horas.ToString("0.##") horas)</dd>
+
+            <dt class="col-sm-3">Monto Final</dt>
+            <dd class="col-sm-9">@Model.MontoPago.ToString("C")</dd>
+        </dl>
+    </div>
+</div>
+
+<!-- Pagos asociados -->
+<div class="card">
+    <div class="card-header bg-primary text-white">
+        Pagos Asociados
+    </div>
+    <div class="card-body">
+        @if (Model.Pagos != null && Model.Pagos.Any())
+        {
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Monto</th>
+                        <th>Fecha</th>
+                        <th>Método</th>
+                        <th>Confirmado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var pago in Model.Pagos)
+                    {
+                        <tr>
+                            <td>@pago.Monto.ToString("C")</td>
+                            <td>@pago.FechaPago.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>@pago.Metodo</td>
+                            <td>
+                                @if (pago.Confirmado)
+                                {
+                                    <span class="badge bg-success">Sí</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger">No</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+        else
+        {
+            <p class="text-muted">No hay pagos registrados para esta reserva.</p>
+        }
+    </div>
+</div>
+
+<hr />
+<a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning">Editar</a>
+<a asp-action="Index" class="btn btn-secondary">Volver al listado</a>
